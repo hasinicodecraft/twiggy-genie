@@ -132,3 +132,7 @@ The 20/25 result comes from a local, keyword-based check in `evaluation/`. It is
 | ChatGPT | Guidance on code, debugging, database setup and deployment planning |
 | Claude | Deployment fixes, web chat page, order-tracking fix, documentation |
 | Gemini API | The model that runs inside the agent |
+
+## Not Yet Implemented
+
+Sign up and login, profile address, streaming replies, full eval metrics (violations, tool calls, cost).
