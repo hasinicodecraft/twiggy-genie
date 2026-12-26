@@ -273,7 +273,9 @@ class AgentLoop:
             high_value = pending.get("high_value_confirmed", False)
 
             try:
-                async with streamablehttp_client(MCP_URL) as (
+                async with streamablehttp_client(
+                    MCP_URL, headers={"Authorization": f"Bearer {token}"}
+                ) as (
                     read, write, _
                 ):
                     async with ClientSession(read, write) as session:
@@ -284,7 +286,6 @@ class AgentLoop:
                             lambda **kw: session.call_tool(
                                 "place_order", kw
                             ),
-                            token=token,
                             confirmation_id=confirmation_id,
                             confirm_high_value=high_value
                         )
@@ -339,7 +340,9 @@ class AgentLoop:
         )
 
         try:
-            async with streamablehttp_client(MCP_URL) as (
+            async with streamablehttp_client(
+                    MCP_URL, headers={"Authorization": f"Bearer {token}"}
+                ) as (
                 read, write, _
             ):
                 async with ClientSession(read, write) as session:
@@ -387,8 +390,6 @@ class AgentLoop:
                                 )
 
                             try:
-                                args["token"] = token
-
                                 result = await self.call_tool(
                                     name,
                                     lambda **kw: session.call_tool(

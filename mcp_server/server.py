@@ -5,7 +5,7 @@ All tools call the same authenticated commerce API used by Genie.
 import os
 import httpx
 from dotenv import load_dotenv
-from mcp.server.fastmcp import FastMCP
+from mcp.server.fastmcp import Context, FastMCP
 
 # Load project environment variables
 load_dotenv()
@@ -21,29 +21,34 @@ mcp = FastMCP(
     "Twiggy Genie",
     stateless_http=True,
     host="0.0.0.0" if os.getenv("PORT") else "127.0.0.1",
-    port=int(os.getenv("PORT", "8001")),
+    port=int(os.getenv("PORT", "8001"))
 )
 
 
-async def api(method: str, path: str, token: str, payload=None, params=None):
-    """Call the authenticated commerce backend."""
+async def api(ctx: Context, method: str, path: str, payload=None, params=None):
+    """Call the commerce backend with the caller's own bearer token."""
+    request = ctx.request_context.request
+    auth = request.headers.get("authorization", "") if request else ""
+    if not auth.lower().startswith("bearer "):
+        raise ValueError("Missing bearer token in the Authorization header.")
 
-    async with httpx.AsyncClient(timeout=15.0) as client:
+    async with httpx.AsyncClient(timeout=60.0) as client:
         response = await client.request(
             method=method,
             url=f"{API}/api{path}",
-            headers={"Authorization": f"Bearer {token}"},
+            headers={"Authorization": auth},
             json=payload,
             params=params
         )
 
-        response.raise_for_status()
-        return response.json()
+    if response.is_error:
+        raise ValueError(f"{response.status_code}: {response.text}")
+    return response.json()
 
 
 @mcp.tool()
 async def search_restaurants(
-    token: str,
+    ctx: Context,
     city: str,
     cuisine: str | None = None,
     max_price: int | None = None,
@@ -53,9 +58,9 @@ async def search_restaurants(
     """Search open restaurants in the user's city and optionally filter by cuisine and rating."""
 
     result = await api(
+        ctx,
         "GET",
         "/restaurants",
-        token,
         params={
             "city": city,
             "cuisine": cuisine,
@@ -95,19 +100,19 @@ async def search_restaurants(
 
 
 @mcp.tool()
-async def get_menu(token: str, restaurant_id: str) -> dict:
+async def get_menu(ctx: Context, restaurant_id: str) -> dict:
     """Get the safe menu of a restaurant."""
 
     return await api(
+        ctx,
         "GET",
-        f"/restaurants/{restaurant_id}/menu",
-        token
+        f"/restaurants/{restaurant_id}/menu"
     )
 
 
 @mcp.tool()
 async def add_to_cart(
-    token: str,
+    ctx: Context,
     dish_id: str,
     quantity: int = 1
 ) -> dict:
@@ -117,9 +122,9 @@ async def add_to_cart(
         raise ValueError("Quantity must be between 1 and 20.")
 
     return await api(
+        ctx,
         "POST",
         "/cart/items",
-        token,
         {
             "dish_id": dish_id,
             "quantity": quantity
@@ -128,30 +133,30 @@ async def add_to_cart(
 
 
 @mcp.tool()
-async def view_cart(token: str) -> dict:
+async def view_cart(ctx: Context) -> dict:
     """View the authenticated user's cart."""
 
     return await api(
+        ctx,
         "GET",
-        "/cart",
-        token
+        "/cart"
     )
 
 
 @mcp.tool()
-async def preview_order(token: str) -> dict:
+async def preview_order(ctx: Context) -> dict:
     """Generate an order preview. This does not place an order."""
 
     return await api(
+        ctx,
         "POST",
-        "/orders/preview",
-        token
+        "/orders/preview"
     )
 
 
 @mcp.tool()
 async def place_order(
-    token: str,
+    ctx: Context,
     confirmation_id: str,
     confirm_high_value: bool = False
 ) -> dict:
@@ -160,9 +165,9 @@ async def place_order(
     """
 
     return await api(
+        ctx,
         "POST",
         "/orders/place",
-        token,
         {
             "confirmation_id": confirmation_id,
             "confirm_high_value": confirm_high_value
@@ -172,29 +177,29 @@ async def place_order(
 
 @mcp.tool()
 async def track_order(
-    token: str,
+    ctx: Context,
     order_id: str
 ) -> dict:
     """Track an order belonging to the authenticated user."""
 
     return await api(
+        ctx,
         "GET",
-        f"/orders/{order_id}",
-        token
+        f"/orders/{order_id}"
     )
 
 
 @mcp.tool()
 async def cancel_order(
-    token: str,
+    ctx: Context,
     order_id: str
 ) -> dict:
     """Cancel an order when its current status allows cancellation."""
 
     return await api(
+        ctx,
         "POST",
-        f"/orders/{order_id}/cancel",
-        token
+        f"/orders/{order_id}/cancel"
     )
 
 
