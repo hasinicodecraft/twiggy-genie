@@ -1,4 +1,9 @@
 # Twiggy Genie — AI-Powered Food Ordering Assistant
+## Live Demo
+
+https://twiggy-agent-d8hx.onrender.com
+
+Free hosting: the first reply can take a few minutes while the services wake up. Orders are demo orders.
 
 Twiggy Genie is an AI-powered food-ordering assistant that uses natural-language conversations to help users discover restaurants, browse menus, manage carts, preview orders, place orders, track orders, and cancel orders.
 
