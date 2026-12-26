@@ -16,7 +16,9 @@ API = os.getenv(
     "http://127.0.0.1:8000"
 ).rstrip("/")
 
+
 mcp = FastMCP("Twiggy Genie", stateless_http=True)
+mcp.settings.port = 8001
 
 
 async def api(method: str, path: str, token: str, payload=None, params=None):
