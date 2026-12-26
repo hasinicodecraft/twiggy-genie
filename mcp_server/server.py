@@ -1,4 +1,3 @@
-
 """Twiggy Genie MCP server.
 All tools call the same authenticated commerce API used by Genie.
 """
@@ -17,8 +16,13 @@ API = os.getenv(
 ).rstrip("/")
 
 
-mcp = FastMCP("Twiggy Genie", stateless_http=True)
-mcp.settings.port = 8001
+# Hosts such as Render provide PORT and need the server on 0.0.0.0.
+mcp = FastMCP(
+    "Twiggy Genie",
+    stateless_http=True,
+    host="0.0.0.0" if os.getenv("PORT") else "127.0.0.1",
+    port=int(os.getenv("PORT", "8001")),
+)
 
 
 async def api(method: str, path: str, token: str, payload=None, params=None):
