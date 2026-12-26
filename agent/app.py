@@ -26,12 +26,15 @@ PAGE = """<!doctype html>
 body{font-family:system-ui,sans-serif;max-width:640px;margin:auto;padding:16px}
 #log div{white-space:pre-wrap;padding:10px;margin:8px 0;border-radius:8px;background:#f2f2f2;color:#111}
 #log div.me{background:#ffe6cc}
+#cart{white-space:pre-wrap;position:sticky;top:0;background:#fff;color:#111;border:1px solid #f80;border-radius:8px;padding:10px}
+#log div.tool{font:12px monospace;background:none;color:#777;padding:2px 10px;margin:0}
 #bar{display:flex;gap:8px}input{flex:1;padding:10px}button,select{padding:10px}
 </style></head><body>
 <h1>Twiggy Genie</h1>
 <p>Demo food-ordering assistant. The first reply can take a few minutes while free servers wake up.</p>
 <p><select id="city"><option>Hyderabad</option><option>Bengaluru</option><option>Mumbai</option><option>Delhi</option><option>Chennai</option><option>Pune</option></select>
 <select id="diet"><option value="veg">Vegetarian</option><option value="jain">Jain</option><option value="eggetarian">Eggetarian</option><option value="nonveg">Non-veg</option></select></p>
+<div id="cart">Cart: empty</div>
 <div id="log"></div>
 <div id="bar"><input id="msg" maxlength="2000" placeholder="Show me some restaurants"><button id="send">Send</button></div>
 <script>
@@ -48,6 +51,19 @@ async function post(url, body, headers) {
   if (!r.ok) throw new Error(r.status);
   return r.json();
 }
+async function showCart() {
+  try {
+    const r = await fetch("/cart", {headers: {Authorization: "Bearer " + token}});
+    if (!r.ok) throw new Error(r.status);
+    const c = await r.json();
+    const items = c.items || [];
+    $("cart").textContent = items.length
+      ? "Cart\\n" + items.map(i => i.quantity + " × " + i.dish_name + " (₹" + i.price + ")").join("\\n") + "\\nTotal: ₹" + (c.total ?? c.cart_total)
+      : "Cart: empty";
+  } catch (e) {
+    $("cart").textContent = "Cart: could not refresh";
+  }
+}
 async function send() {
   const message = $("msg").value.trim();
   if (!message || $("send").disabled) return;
@@ -59,7 +75,15 @@ async function send() {
       token = (await post("/token", {city: $("city").value, diet: $("diet").value})).token;
       $("city").disabled = $("diet").disabled = true;
     }
-    out.textContent = (await post("/chat", {message, session_id: session}, {Authorization: "Bearer " + token})).reply;
+    const data = await post("/chat", {message, session_id: session}, {Authorization: "Bearer " + token});
+    for (const t of data.tools) {
+      const line = document.createElement("div");
+      line.className = "tool";
+      line.textContent = "Tool: " + t.name + " " + JSON.stringify(t.args) + (t.ok ? " ✓" : " ✗");
+      $("log").insertBefore(line, out);
+    }
+    out.textContent = data.reply;
+    await showCart();
   } catch (e) {
     out.textContent = "Something went wrong. The servers may still be waking up, so please try again in a minute.";
   }
@@ -92,6 +116,21 @@ async def token(profile: Profile):
     return response.json()
 
 
+@app.get("/cart")
+async def cart(
+    credentials: HTTPAuthorizationCredentials | None = Depends(security)
+):
+    if not credentials:
+        raise HTTPException(status_code=401, detail="Missing bearer token")
+    try:
+        data = await agent.get_cart(credentials.credentials)
+    except Exception:
+        data = None
+    if data is None:
+        raise HTTPException(status_code=502, detail="Cart unavailable")
+    return data
+
+
 @app.get("/health")
 def health():
     return {"status": "ok"}
@@ -110,13 +149,16 @@ async def chat(
 
     token = credentials.credentials
 
+    trace = []
     reply = await agent.run(
         message=body.message,
         token=token,
-        session_id=body.session_id
+        session_id=body.session_id,
+        trace=trace
     )
 
     return {
         "reply": reply,
-        "session_id": body.session_id
+        "session_id": body.session_id,
+        "tools": trace
     }

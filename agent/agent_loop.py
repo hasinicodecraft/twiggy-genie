@@ -223,8 +223,10 @@ class AgentLoop:
         self,
         message: str,
         token: str,
-        session_id: str = "default"
+        session_id: str = "default",
+        trace: list | None = None
     ):
+        trace = [] if trace is None else trace
 
         if not os.getenv("GEMINI_API_KEY"):
             return "Gemini API key is missing. Check your .env file."
@@ -291,6 +293,11 @@ class AgentLoop:
                         )
 
                         data = self._tool_data(result)
+                        trace.append({
+                            "name": "place_order",
+                            "args": {},
+                            "ok": not getattr(result, "isError", False)
+                        })
 
                         # Clear pending only after a confirmed tool result.
                         if isinstance(data, dict) and (
@@ -436,11 +443,22 @@ class AgentLoop:
                                                 "high_value_confirmed"
                                             ] = False
 
+                                trace.append({
+                                    "name": name,
+                                    "args": dict(call.args or {}),
+                                    "ok": not getattr(result, "isError", False)
+                                })
+
                                 function_response = {
                                     "result": data
                                 }
 
                             except Exception as exc:
+                                trace.append({
+                                    "name": name,
+                                    "args": dict(call.args or {}),
+                                    "ok": False
+                                })
                                 function_response = {
                                     "error": str(exc)
                                 }
@@ -468,6 +486,18 @@ class AgentLoop:
                 "Something went wrong while processing your request. "
                 "Please try again."
             )
+
+    async def get_cart(self, token: str):
+        """Read the cart through the same MCP tool that Genie uses."""
+        async with streamablehttp_client(
+            MCP_URL, headers={"Authorization": f"Bearer {token}"}
+        ) as (read, write, _):
+            async with ClientSession(read, write) as session:
+                await session.initialize()
+                result = await session.call_tool("view_cart", {})
+                if result.isError:
+                    return None
+                return self._tool_data(result)
 
     @staticmethod
     def _tool_data(result: Any):
