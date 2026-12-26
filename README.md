@@ -1,29 +1,91 @@
-# Twiggy Genie
+# Twiggy Genie — AI-Powered Food Ordering Assistant
 
-AI-first food ordering with a commerce API, a remote Streamable HTTP MCP server, and Genie using the same MCP tools.
+Twiggy Genie is an AI-powered food-ordering assistant that uses natural-language conversations to help users discover restaurants, browse menus, manage carts, preview orders, place orders, track orders, and cancel orders.
 
-## Status
-Initial scaffold. Dataset import, full commerce routes, MCP transport/auth hardening, agent MCP client, UI, and evaluation suite are not yet complete.
+## Project Status
 
-## Run locally
-1. Copy `.env.example` to `.env` and set a strong `JWT_SECRET`.
-2. Start PostgreSQL: `docker compose up -d db`
-3. Install: `pip install -r requirements.txt`
-4. Run API: `uvicorn backend.main:app --reload`
-5. Run MCP: `python -m mcp_server.server`
+The core application has been implemented and tested. The current evaluation result is **20 passing tests out of 25 (80%)**.
 
-## Evaluation token
-`POST /api/eval/token` accepts:
-```json
-{"diet":"veg","allergens":["peanuts"],"city":"Hyderabad","budget":500}
+## Architecture
+
+The application consists of four main components:
+
+1. **Commerce API:** FastAPI backend for restaurant discovery, menus, carts, confirmations, and orders.
+2. **Genie Agent:** Gemini-powered agent that understands user requests and coordinates MCP tools.
+3. **MCP Server:** Streamable HTTP server exposing commerce operations as MCP tools.
+4. **PostgreSQL:** Database for persistent application data.
+
+## Features
+
+- Restaurant discovery by city and cuisine.
+- Restaurant menu browsing.
+- Cart management and quantity validation.
+- Order preview before placement.
+- Confirmation-based order placement.
+- High-value order confirmation for orders above ₹2,000.
+- Order tracking and cancellation.
+- Diet, allergen, and budget restrictions.
+- Authenticated API and MCP tool operations.
+
+## Technology Stack
+
+- Python
+- FastAPI
+- PostgreSQL
+- SQLAlchemy
+- Gemini API (`google-genai`)
+- Model Context Protocol (MCP)
+- HTTPX
+- Pydantic
+- Uvicorn
+
+## Project Structure
+
+```text
+twiggy-genie/
+├── agent/
+├── backend/
+├── mcp_server/
+├── evaluation/
+├── twiggy_genie_v1/
+├── .env.example
+├── .gitignore
+├── ARCHITECTURE.md
+├── docker-compose.yml
+└── requirements.txt
 ```
-It creates a fresh user and returns `{"token":"..."}`. Use the token as a Bearer credential when invoking MCP tools.
 
-## ETA assumption
-The evaluation token supplies a city, not a street address. Unless the dataset README provides a city reference coordinate, ETA calculations will use a documented default point for that city and a configurable average travel speed. This is an approximation, not live traffic routing.
+## Local Setup
 
-## Safety
-All cart/order mutations must pass backend guardrails. Egg-only dishes are eligible for eggetarian users only when the source data explicitly distinguishes them from meat; otherwise non-vegetarian-classified dishes are blocked. Missing allergen data fails closed for users with declared allergens. `place_order` must reject totals above ₹2,000 unless `confirm_high_value=true`, and still requires a valid, unused, unexpired confirmation ID bound to the user's cart.
+1. Clone the repository:
+   `git clone https://github.com/hasinicodecraft/twiggy-genie.git`
 
-## AI usage log
-AI assistance is used for implementation support and code review. The project owner must review, test, and understand all submitted code.
+2. Enter the project directory:
+   `cd twiggy-genie`
+
+3. Create and activate a Python virtual environment.
+
+4. Install dependencies:
+   `pip install -r requirements.txt`
+
+5. Copy `.env.example` to `.env` and configure the required database credentials, Gemini API key, and a strong JWT secret.
+
+6. Start PostgreSQL and run the three application components using their respective entry points:
+   - Commerce API: `backend.main:app`
+   - MCP Server: `mcp_server.server`
+   - Genie Agent API: `agent.app:app`
+
+Never commit `.env` or real credentials.
+
+## API Endpoints
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/health` | Health check |
+| POST | `/api/eval/token` | Generate evaluation token |
+| GET | `/api/restaurants` | Search restaurants |
+| GET | `/api/restaurants/{restaurant_id}/menu` | View menu |
+| POST | `/api/cart/items` | Add items to cart |
+| GET | `/api/cart` | View cart |
+| POST | `/api/orders/preview` | Preview order |
+| POST | `/api/orders
