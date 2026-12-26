@@ -298,7 +298,23 @@ class AgentLoop:
                             or "order_id" in data
                         ):
                             pending.clear()
-                            return self._tool_text(result)
+                            info = data if isinstance(data, dict) else {}
+                            reply = (
+                                "Order placed successfully (demo order). "
+                                f"Order ID: {info.get('order_id')}. "
+                                f"Restaurant: {info.get('restaurant')}. "
+                                f"Total: ₹{info.get('total')}."
+                            )
+                            # Remember the order so it can be tracked later.
+                            history.append(types.Content(
+                                role="user",
+                                parts=[types.Part.from_text(text=message)]
+                            ))
+                            history.append(types.Content(
+                                role="model",
+                                parts=[types.Part.from_text(text=reply)]
+                            ))
+                            return reply
 
                         return (
                             "The order tool did not confirm placement. "
